@@ -8,3 +8,7 @@ build/
 /.idea/
 .build/
 .swiftpm/
+
+# Local scratch files
+test.json
+WEB_SAVEAS_PLAN.md

@@ -11,6 +11,19 @@ All notable changes to this project will be documented in this file.
 * Android: running out of space during `saveAs` reports code `NoSpace` instead of the generic `Error`. A source that does not exist fails before the picker opens, not after.
 * Android: `saveFile`, and `saveToDownloads` and `saveToGallery` on Android 9 and below, delete the partial file when the write fails.
 
+## [0.8.1]
+
+* Removed two stray local files (`test.json`, `WEB_SAVEAS_PLAN.md`) that were packed into the 0.8.0 archive by mistake. No code changes.
+
+## [0.8.0]
+
+* **iOS, behaviour change:** gallery support is now built only when the app asks for photo access. If `ios/Runner/Info.plist` has `NSPhotoLibraryAddUsageDescription` or `NSPhotoLibraryUsageDescription`, nothing changes. If it has neither, the Photos code is left out, App Store Connect no longer asks for a photo permission text, and `saveToGallery` throws `PlatformException(code: 'unsupported')`. Thanks to [@quoc-at-ecovery](https://github.com/quoc-at-ecovery).
+  * If your photo keys live somewhere else (a flavor's plist, a renamed target, `INFOPLIST_KEY_*` build settings), set `FILE_SAVER_PHOTOS=1` to keep gallery support. See "Gallery support on iOS" in the README.
+  * The result is cached. After adding or removing a key, run `pod install` again (CocoaPods), or delete Xcode's DerivedData and `~/Library/Caches/org.swift.swiftpm/manifests` (Swift Package Manager). `flutter clean` alone is not enough.
+  * Fixes [#160](https://github.com/incrediblezayed/file_saver/issues/160).
+* macOS: the Swift package now declares the `FlutterFramework` dependency, as iOS already did. Future Flutter versions require it for Swift Package Manager builds.
+  * Fixes [#162](https://github.com/incrediblezayed/file_saver/issues/162).
+
 ## [0.7.0]
 
 * Added `saveAs` on Linux. It uses `GtkFileChooserNative`, so sandboxed apps (Flatpak, Snap) get the XDG desktop portal and everything else gets the GTK dialog. `initialDirectory` and `dialogTitle` are supported, and the file is written with GIO's async API so large files never block the UI thread.
