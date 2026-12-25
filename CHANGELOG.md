@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.9.1]
 
 * Android: the plugin's own build file now names Android Gradle Plugin 9.3.1 and Gradle 9.5.0, the versions Flutter 3.50 asks for. An app's own versions still decide how it is built.
 
