@@ -63,9 +63,9 @@ class Dialog: NSObject {
             DispatchQueue.global(qos: .userInitiated).async {
                 do {
                     if let sourcePath = sourcePath {
-                        try copy(from: URL(fileURLWithPath: sourcePath), to: url)
+                        try copy(from: InputStream(fileAtPath: sourcePath), to: url)
                     } else if let bytes = bytes {
-                        try bytes.write(to: url)
+                        try copy(from: InputStream(data: bytes), to: url)
                     }
                     continuation.resume()
                 } catch {
@@ -81,22 +81,36 @@ class Dialog: NSObject {
         }
     }
 
-    private static func copy(from source: URL, to destination: URL) throws {
-        guard let input = InputStream(url: source),
-            let output = OutputStream(url: destination, append: false)
-        else {
-            throw NSError(
-                domain: NSCocoaErrorDomain,
-                code: NSFileNoSuchFileError,
-                userInfo: [NSLocalizedDescriptionKey: "Unable to open the source file"]
-            )
+    /// Copies the whole of `source`, or leaves nothing: a partial file is
+    /// deleted. The source is opened first, so a missing one never creates or
+    /// empties the destination.
+    private static func copy(from source: InputStream?, to destination: URL) throws {
+        guard let input = source else {
+            throw NSError(domain: NSCocoaErrorDomain, code: NSFileNoSuchFileError)
         }
         input.open()
-        output.open()
-        defer {
-            input.close()
-            output.close()
+        defer { input.close() }
+        if let error = input.streamError { throw error }
+
+        guard let output = OutputStream(url: destination, append: false) else {
+            throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteUnknownError)
         }
+        output.open()
+        if let error = output.streamError {
+            // Never opened, so whatever is there is not ours to delete.
+            output.close()
+            throw error
+        }
+        do {
+            defer { output.close() }
+            try pump(from: input, to: output)
+        } catch {
+            try? FileManager.default.removeItem(at: destination)
+            throw error
+        }
+    }
+
+    private static func pump(from input: InputStream, to output: OutputStream) throws {
         var buffer = [UInt8](repeating: 0, count: 1 << 20)
         while true {
             let read = input.read(&buffer, maxLength: buffer.count)
