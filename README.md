@@ -93,6 +93,47 @@ dialog options (also accepted by `saveAsStream` and `saveLinkAsStream`):
 Both are ignored on platforms that don't support them, so it's safe to pass
 them unconditionally.
 
+### When Android closes the app behind the save dialog
+
+On Android the save dialog is another app, and Android may close yours while it
+is open, most often on phones low on memory. `saveAs`, `saveAsStream` and
+`saveLinkAsStream` keep a copy of the data in the app's cache until the save has
+ended, so the file is still written when the user chooses a place. The call that
+started it is gone by then, so ask for the outcome when your app starts:
+
+```dart
+switch (await FileSaver.instance.retrieveLostSave()) {
+  case null || LostSaveCancelled():
+    break; // Nothing was lost, or the user closed the dialog.
+  case LostSaveCompleted(:final fileName, :final path):
+    print('$fileName was saved to $path');
+  case LostSaveFailed(:final fileName, :final reason):
+    print('$fileName was not saved: ${reason.name}');
+}
+```
+
+| `LostSaveFailure` | Meaning |
+|---|---|
+| `noSpace` | The device or the storage provider ran out of room. |
+| `permissionDenied` | The storage provider refused the write. |
+| `sourceMissing` | The copy was gone, for example because Android cleared the cache. |
+| `interrupted` | The dialog never answered. Nothing was written. |
+| `writeFailed` | Any other write failure. |
+
+Each outcome is returned once, and a new `saveAs` replaces one you never asked
+for. If your app keeps a Flutter engine alive without its activity, also ask
+after a `saveAs` that failed with the code `ActivityDetached`. The other
+platforms always return null: their dialogs close with the app and make no file
+before you save.
+
+When a save fails, the document it made is deleted, so no empty or partial file
+is left (as far as the storage provider allows deleting).
+
+For large files pass `filePath` or `file`, or use `saveAsStream`: the data is
+copied from disk to disk and never loaded into memory. On Android `filePath`
+needs room for one more copy in the cache while the dialog is open; when there
+is none, the save goes on without it and reads your own file.
+
 ### Save to the gallery
 
 `saveToGallery` puts an image or video into the device's photo library without

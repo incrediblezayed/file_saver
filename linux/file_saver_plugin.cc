@@ -29,6 +29,10 @@ typedef struct {
   FileSaverSaveRequest* request;
   FileSaverFileSaverHostApiResponseHandle* response_handle;
   GFile* destination;
+
+  // Whether the user chose to replace a file. GIO writes a replacement to the
+  // side, so that file is still whole when the write fails.
+  gboolean replaces_file;
 } SaveAsOperation;
 
 static SaveAsOperation* save_as_operation_new(
@@ -81,13 +85,22 @@ static gchar* destination_location(GFile* destination) {
   return path != nullptr ? path : g_file_get_uri(destination);
 }
 
+// Fails the operation and removes the partial file it created.
+static void save_as_operation_write_failed(SaveAsOperation* operation,
+                                           const GError* error) {
+  if (!operation->replaces_file) {
+    g_file_delete(operation->destination, nullptr, nullptr);
+  }
+  save_as_operation_fail(operation, "save_failed", "Failed to write the file",
+                         error);
+}
+
 static void on_copy_finished(GObject* source, GAsyncResult* result,
                              gpointer user_data) {
   SaveAsOperation* operation = static_cast<SaveAsOperation*>(user_data);
   g_autoptr(GError) error = nullptr;
   if (!g_file_copy_finish(G_FILE(source), result, &error)) {
-    save_as_operation_fail(operation, "save_failed", "Failed to write the file",
-                           error);
+    save_as_operation_write_failed(operation, error);
     return;
   }
   g_autofree gchar* location = destination_location(operation->destination);
@@ -100,8 +113,7 @@ static void on_write_finished(GObject* source, GAsyncResult* result,
   g_autoptr(GError) error = nullptr;
   if (!g_file_replace_contents_finish(G_FILE(source), result, nullptr,
                                       &error)) {
-    save_as_operation_fail(operation, "save_failed", "Failed to write the file",
-                           error);
+    save_as_operation_write_failed(operation, error);
     return;
   }
   g_autofree gchar* location = destination_location(operation->destination);
@@ -111,6 +123,8 @@ static void on_write_finished(GObject* source, GAsyncResult* result,
 // Writes the payload with GIO's async API so a large file never blocks the
 // UI thread; the callbacks run back on the main loop.
 static void write_payload(SaveAsOperation* operation) {
+  operation->replaces_file =
+      g_file_query_exists(operation->destination, nullptr);
   const gchar* source_path =
       file_saver_save_request_get_source_path(operation->request);
   if (source_path != nullptr) {

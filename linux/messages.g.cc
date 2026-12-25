@@ -299,6 +299,7 @@ struct _FileSaverSaveRequest {
   gchar* initial_directory;
   gchar* dialog_title;
   gchar* folder;
+  gboolean* source_is_temporary;
 };
 
 G_DEFINE_TYPE(FileSaverSaveRequest, file_saver_save_request, G_TYPE_OBJECT)
@@ -312,6 +313,7 @@ static void file_saver_save_request_dispose(GObject* object) {
   g_clear_pointer(&self->initial_directory, g_free);
   g_clear_pointer(&self->dialog_title, g_free);
   g_clear_pointer(&self->folder, g_free);
+  g_clear_pointer(&self->source_is_temporary, g_free);
   G_OBJECT_CLASS(file_saver_save_request_parent_class)->dispose(object);
 }
 
@@ -322,7 +324,7 @@ static void file_saver_save_request_class_init(FileSaverSaveRequestClass* klass)
   G_OBJECT_CLASS(klass)->dispose = file_saver_save_request_dispose;
 }
 
-FileSaverSaveRequest* file_saver_save_request_new(const gchar* name, const uint8_t* bytes, size_t bytes_length, const gchar* source_path, const gchar* file_extension, gboolean include_extension, const gchar* mime_type, const gchar* initial_directory, const gchar* dialog_title, const gchar* folder) {
+FileSaverSaveRequest* file_saver_save_request_new(const gchar* name, const uint8_t* bytes, size_t bytes_length, const gchar* source_path, const gchar* file_extension, gboolean include_extension, const gchar* mime_type, const gchar* initial_directory, const gchar* dialog_title, const gchar* folder, gboolean* source_is_temporary) {
   FileSaverSaveRequest* self = FILE_SAVER_SAVE_REQUEST(g_object_new(file_saver_save_request_get_type(), nullptr));
   self->name = g_strdup(name);
   if (bytes != nullptr) {
@@ -359,6 +361,13 @@ FileSaverSaveRequest* file_saver_save_request_new(const gchar* name, const uint8
   }
   else {
     self->folder = nullptr;
+  }
+  if (source_is_temporary != nullptr) {
+    self->source_is_temporary = static_cast<gboolean*>(malloc(sizeof(gboolean)));
+    *self->source_is_temporary = *source_is_temporary;
+  }
+  else {
+    self->source_is_temporary = nullptr;
   }
   return self;
 }
@@ -409,6 +418,11 @@ const gchar* file_saver_save_request_get_folder(FileSaverSaveRequest* self) {
   return self->folder;
 }
 
+gboolean* file_saver_save_request_get_source_is_temporary(FileSaverSaveRequest* self) {
+  g_return_val_if_fail(FILE_SAVER_IS_SAVE_REQUEST(self), nullptr);
+  return self->source_is_temporary;
+}
+
 static FlValue* file_saver_save_request_to_list(FileSaverSaveRequest* self) {
   FlValue* values = fl_value_new_list();
   fl_value_append_take(values, fl_value_new_string(self->name));
@@ -420,6 +434,7 @@ static FlValue* file_saver_save_request_to_list(FileSaverSaveRequest* self) {
   fl_value_append_take(values, self->initial_directory != nullptr ? fl_value_new_string(self->initial_directory) : fl_value_new_null());
   fl_value_append_take(values, self->dialog_title != nullptr ? fl_value_new_string(self->dialog_title) : fl_value_new_null());
   fl_value_append_take(values, self->folder != nullptr ? fl_value_new_string(self->folder) : fl_value_new_null());
+  fl_value_append_take(values, self->source_is_temporary != nullptr ? fl_value_new_bool(*self->source_is_temporary) : fl_value_new_null());
   return values;
 }
 
@@ -459,7 +474,14 @@ static FileSaverSaveRequest* file_saver_save_request_new_from_list(FlValue* valu
   if (fl_value_get_type(value8) != FL_VALUE_TYPE_NULL) {
     folder = fl_value_get_string(value8);
   }
-  return file_saver_save_request_new(name, bytes, bytes_length, source_path, file_extension, include_extension, mime_type, initial_directory, dialog_title, folder);
+  FlValue* value9 = fl_value_get_list_value(values, 9);
+  gboolean* source_is_temporary = nullptr;
+  gboolean source_is_temporary_value;
+  if (fl_value_get_type(value9) != FL_VALUE_TYPE_NULL) {
+    source_is_temporary_value = fl_value_get_bool(value9);
+    source_is_temporary = &source_is_temporary_value;
+  }
+  return file_saver_save_request_new(name, bytes, bytes_length, source_path, file_extension, include_extension, mime_type, initial_directory, dialog_title, folder, source_is_temporary);
 }
 
 gboolean file_saver_save_request_equals(FileSaverSaveRequest* a, FileSaverSaveRequest* b) {
@@ -504,6 +526,12 @@ gboolean file_saver_save_request_equals(FileSaverSaveRequest* a, FileSaverSaveRe
   if (g_strcmp0(a->folder, b->folder) != 0) {
     return FALSE;
   }
+  if ((a->source_is_temporary == nullptr) != (b->source_is_temporary == nullptr)) {
+    return FALSE;
+  }
+  if (a->source_is_temporary != nullptr && *a->source_is_temporary != *b->source_is_temporary) {
+    return FALSE;
+  }
   return TRUE;
 }
 
@@ -527,6 +555,7 @@ guint file_saver_save_request_hash(FileSaverSaveRequest* self) {
   result = result * 31 + (self->initial_directory != nullptr ? g_str_hash(self->initial_directory) : 0);
   result = result * 31 + (self->dialog_title != nullptr ? g_str_hash(self->dialog_title) : 0);
   result = result * 31 + (self->folder != nullptr ? g_str_hash(self->folder) : 0);
+  result = result * 31 + (self->source_is_temporary != nullptr ? static_cast<guint>(*self->source_is_temporary) : 0);
   return result;
 }
 
@@ -596,6 +625,13 @@ gchar* file_saver_save_request_to_string(FileSaverSaveRequest* self) {
   g_string_append(str, ", folder: ");
   if (self->folder != nullptr) {
     g_string_append_printf(str, "\"%s\"", self->folder);
+  }
+  else {
+    g_string_append(str, "null");
+  }
+  g_string_append(str, ", source_is_temporary: ");
+  if (self->source_is_temporary != nullptr) {
+    g_string_append(str, *self->source_is_temporary ? "true" : "false");
   }
   else {
     g_string_append(str, "null");

@@ -80,7 +80,8 @@ class SaveRequest {
     const std::string& mime_type,
     const std::string* initial_directory,
     const std::string* dialog_title,
-    const std::string* folder);
+    const std::string* folder,
+    const bool* source_is_temporary);
 
   const std::string& name() const;
   void set_name(std::string_view value_arg);
@@ -115,6 +116,12 @@ class SaveRequest {
   void set_folder(const std::string_view* value_arg);
   void set_folder(std::string_view value_arg);
 
+  // True when `sourcePath` is the plugin's own temporary file, so Android may
+  // move it instead of copying it. The other platforms ignore it.
+  const bool* source_is_temporary() const;
+  void set_source_is_temporary(const bool* value_arg);
+  void set_source_is_temporary(bool value_arg);
+
   bool operator==(const SaveRequest& other) const;
   bool operator!=(const SaveRequest& other) const;
   /// Returns a hash code value for the object. This method is supported for the benefit of hash tables.
@@ -135,6 +142,7 @@ class SaveRequest {
   std::optional<std::string> initial_directory_;
   std::optional<std::string> dialog_title_;
   std::optional<std::string> folder_;
+  std::optional<bool> source_is_temporary_;
 };
 
 

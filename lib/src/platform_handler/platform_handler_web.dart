@@ -1,6 +1,7 @@
 import 'package:file_saver/file_saver_web.dart';
 import 'package:file_saver/src/messages.g.dart';
 import 'package:file_saver/src/models/link_details.dart';
+import 'package:file_saver/src/models/lost_save.dart';
 import 'package:file_saver/src/platform_handler/platform_handler.dart';
 
 PlatformHandler getPlatformHandler() {
@@ -21,6 +22,9 @@ class PlatformHandlerWeb extends PlatformHandler {
   Future<String?> saveAs(SaveRequest request) async {
     return saveFile(request);
   }
+
+  @override
+  Future<LostSave?> retrieveLostSave() async => null;
 
   @override
   Future<String?> saveToDownloads(SaveRequest request) {

@@ -207,6 +207,18 @@ void FileSaverPlugin::SaveAs(
     return;
   }
 
+  // Opened before the destination, so a missing source never creates or
+  // empties the chosen file.
+  std::ifstream source_file;
+  if (inputSourcePath != nullptr) {
+    source_file.open(std::filesystem::path(Utf8ToWide(*inputSourcePath)),
+                     std::ios::binary);
+    if (!source_file.is_open()) {
+      result(FlutterError("FILE_READ_ERROR", "Failed to read source file"));
+      return;
+    }
+  }
+
   const std::wstring filePath(szFile.data());
   std::ofstream file(std::filesystem::path(filePath),
                      std::ios::binary | std::ios::trunc);
@@ -217,12 +229,6 @@ void FileSaverPlugin::SaveAs(
   }
 
   if (inputSourcePath != nullptr) {
-    std::ifstream source_file(
-        std::filesystem::path(Utf8ToWide(*inputSourcePath)), std::ios::binary);
-    if (!source_file.is_open()) {
-      result(FlutterError("FILE_READ_ERROR", "Failed to read source file"));
-      return;
-    }
     // 1 MiB on the heap; a stack array this size overflows the default stack.
     std::vector<char> buffer(1024 * 1024);
     while (source_file) {
@@ -235,7 +241,10 @@ void FileSaverPlugin::SaveAs(
                static_cast<std::streamsize>(inputFileBytes->size()));
   }
   file.close();
-  if (file.fail()) {
+  if (file.fail() || source_file.bad()) {
+    // Never leave a partial file behind.
+    std::error_code ignored;
+    std::filesystem::remove(std::filesystem::path(filePath), ignored);
     result(FlutterError("FILE_WRITE_ERROR", "Writing the file failed"));
     return;
   }

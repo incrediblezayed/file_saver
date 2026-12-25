@@ -109,6 +109,7 @@ class SaveRequest {
     this.initialDirectory,
     this.dialogTitle,
     this.folder,
+    this.sourceIsTemporary,
   });
 
   String name;
@@ -130,6 +131,10 @@ class SaveRequest {
   /// Album for saveToGallery, subfolder for saveToDownloads.
   String? folder;
 
+  /// True when `sourcePath` is the plugin's own temporary file, so Android may
+  /// move it instead of copying it. The other platforms ignore it.
+  bool? sourceIsTemporary;
+
   List<Object?> _toList() {
     return <Object?>[
       name,
@@ -141,6 +146,7 @@ class SaveRequest {
       initialDirectory,
       dialogTitle,
       folder,
+      sourceIsTemporary,
     ];
   }
 
@@ -160,6 +166,7 @@ class SaveRequest {
       initialDirectory: result[6] as String?,
       dialogTitle: result[7] as String?,
       folder: result[8] as String?,
+      sourceIsTemporary: result[9] as bool?,
     );
   }
 
@@ -180,7 +187,8 @@ class SaveRequest {
         _deepEquals(mimeType, other.mimeType) &&
         _deepEquals(initialDirectory, other.initialDirectory) &&
         _deepEquals(dialogTitle, other.dialogTitle) &&
-        _deepEquals(folder, other.folder);
+        _deepEquals(folder, other.folder) &&
+        _deepEquals(sourceIsTemporary, other.sourceIsTemporary);
   }
 
   @override
@@ -189,7 +197,7 @@ class SaveRequest {
 
   @override
   String toString() {
-    return 'SaveRequest(name: $name, bytes: $bytes, sourcePath: $sourcePath, fileExtension: $fileExtension, includeExtension: $includeExtension, mimeType: $mimeType, initialDirectory: $initialDirectory, dialogTitle: $dialogTitle, folder: $folder)';
+    return 'SaveRequest(name: $name, bytes: $bytes, sourcePath: $sourcePath, fileExtension: $fileExtension, includeExtension: $includeExtension, mimeType: $mimeType, initialDirectory: $initialDirectory, dialogTitle: $dialogTitle, folder: $folder, sourceIsTemporary: $sourceIsTemporary)';
   }
 }
 
