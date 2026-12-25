@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.1]
+
+* Removed two stray local files (`test.json`, `WEB_SAVEAS_PLAN.md`) that were packed into the 0.8.0 archive by mistake. No code changes.
+
 ## [0.8.0]
 
 * **iOS, behaviour change:** gallery support is now built only when the app asks for photo access. If `ios/Runner/Info.plist` has `NSPhotoLibraryAddUsageDescription` or `NSPhotoLibraryUsageDescription`, nothing changes. If it has neither, the Photos code is left out, App Store Connect no longer asks for a photo permission text, and `saveToGallery` throws `PlatformException(code: 'unsupported')`. Thanks to [@quoc-at-ecovery](https://github.com/quoc-at-ecovery).

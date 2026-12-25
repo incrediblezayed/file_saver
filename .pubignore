@@ -5,3 +5,5 @@
 build/
 example/.dart_tool/
 example/build/
+test.json
+WEB_SAVEAS_PLAN.md
