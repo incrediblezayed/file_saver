@@ -198,6 +198,9 @@ struct SaveRequest: Hashable, CustomStringConvertible {
   var dialogTitle: String? = nil
   /// Album for saveToGallery, subfolder for saveToDownloads.
   var folder: String? = nil
+  /// True when `sourcePath` is the plugin's own temporary file, so Android may
+  /// move it instead of copying it. The other platforms ignore it.
+  var sourceIsTemporary: Bool? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -211,6 +214,7 @@ struct SaveRequest: Hashable, CustomStringConvertible {
     let initialDirectory: String? = nilOrValue(pigeonVar_list[6])
     let dialogTitle: String? = nilOrValue(pigeonVar_list[7])
     let folder: String? = nilOrValue(pigeonVar_list[8])
+    let sourceIsTemporary: Bool? = nilOrValue(pigeonVar_list[9])
 
     return SaveRequest(
       name: name,
@@ -221,7 +225,8 @@ struct SaveRequest: Hashable, CustomStringConvertible {
       mimeType: mimeType,
       initialDirectory: initialDirectory,
       dialogTitle: dialogTitle,
-      folder: folder
+      folder: folder,
+      sourceIsTemporary: sourceIsTemporary
     )
   }
   func toList() -> [Any?] {
@@ -235,13 +240,14 @@ struct SaveRequest: Hashable, CustomStringConvertible {
       initialDirectory,
       dialogTitle,
       folder,
+      sourceIsTemporary,
     ]
   }
   static func == (lhs: SaveRequest, rhs: SaveRequest) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MessagesPigeonInternal.deepEquals(lhs.name, rhs.name) && MessagesPigeonInternal.deepEquals(lhs.bytes, rhs.bytes) && MessagesPigeonInternal.deepEquals(lhs.sourcePath, rhs.sourcePath) && MessagesPigeonInternal.deepEquals(lhs.fileExtension, rhs.fileExtension) && MessagesPigeonInternal.deepEquals(lhs.includeExtension, rhs.includeExtension) && MessagesPigeonInternal.deepEquals(lhs.mimeType, rhs.mimeType) && MessagesPigeonInternal.deepEquals(lhs.initialDirectory, rhs.initialDirectory) && MessagesPigeonInternal.deepEquals(lhs.dialogTitle, rhs.dialogTitle) && MessagesPigeonInternal.deepEquals(lhs.folder, rhs.folder)
+    return MessagesPigeonInternal.deepEquals(lhs.name, rhs.name) && MessagesPigeonInternal.deepEquals(lhs.bytes, rhs.bytes) && MessagesPigeonInternal.deepEquals(lhs.sourcePath, rhs.sourcePath) && MessagesPigeonInternal.deepEquals(lhs.fileExtension, rhs.fileExtension) && MessagesPigeonInternal.deepEquals(lhs.includeExtension, rhs.includeExtension) && MessagesPigeonInternal.deepEquals(lhs.mimeType, rhs.mimeType) && MessagesPigeonInternal.deepEquals(lhs.initialDirectory, rhs.initialDirectory) && MessagesPigeonInternal.deepEquals(lhs.dialogTitle, rhs.dialogTitle) && MessagesPigeonInternal.deepEquals(lhs.folder, rhs.folder) && MessagesPigeonInternal.deepEquals(lhs.sourceIsTemporary, rhs.sourceIsTemporary)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -255,10 +261,11 @@ struct SaveRequest: Hashable, CustomStringConvertible {
     MessagesPigeonInternal.deepHash(value: initialDirectory, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: dialogTitle, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: folder, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: sourceIsTemporary, hasher: &hasher)
   }
 
   public var description: String {
-    return "SaveRequest(name: \(String(describing: name)), bytes: \(String(describing: bytes)), sourcePath: \(String(describing: sourcePath)), fileExtension: \(String(describing: fileExtension)), includeExtension: \(String(describing: includeExtension)), mimeType: \(String(describing: mimeType)), initialDirectory: \(String(describing: initialDirectory)), dialogTitle: \(String(describing: dialogTitle)), folder: \(String(describing: folder)))"
+    return "SaveRequest(name: \(String(describing: name)), bytes: \(String(describing: bytes)), sourcePath: \(String(describing: sourcePath)), fileExtension: \(String(describing: fileExtension)), includeExtension: \(String(describing: includeExtension)), mimeType: \(String(describing: mimeType)), initialDirectory: \(String(describing: initialDirectory)), dialogTitle: \(String(describing: dialogTitle)), folder: \(String(describing: folder)), sourceIsTemporary: \(String(describing: sourceIsTemporary)))"
   }
 }
 

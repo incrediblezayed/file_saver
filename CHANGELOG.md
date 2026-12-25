@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+* Android: `saveAs` survives Android closing the app while the system file picker is open. The picker has already made the document by then, so before this an empty file was left and the data was gone. The data is now copied into the app's cache before the picker opens, and the write is finished when the picker answers. This covers `saveAsStream` and `saveLinkAsStream` too.
+* Added `retrieveLostSave`. When the app starts it returns how such a save ended, once: `LostSaveCompleted` with the URI, `LostSaveCancelled`, or `LostSaveFailed` with a `LostSaveFailure` reason. Always null on the other platforms, where the dialog lives and dies with the app.
+* A failed `saveAs` no longer leaves an empty or partial file on Android, macOS, Windows and Linux. A file the user chose to replace is kept if the failure came before anything was written to it. On macOS and Windows a missing source file no longer creates or empties the chosen file.
+* Android: replacing a longer file truncates it first, so none of the old content is left at the end.
+* Android: running out of space during `saveAs` reports code `NoSpace` instead of the generic `Error`. A source that does not exist fails before the picker opens, not after.
+* Android: `saveFile`, and `saveToDownloads` and `saveToGallery` on Android 9 and below, delete the partial file when the write fails.
+
 ## [0.7.0]
 
 * Added `saveAs` on Linux. It uses `GtkFileChooserNative`, so sandboxed apps (Flatpak, Snap) get the XDG desktop portal and everything else gets the GTK dialog. `initialDirectory` and `dialogTitle` are supported, and the file is written with GIO's async API so large files never block the UI thread.

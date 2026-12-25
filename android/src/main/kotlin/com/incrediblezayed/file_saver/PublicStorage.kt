@@ -131,8 +131,14 @@ class PublicStorage(private val context: Context) {
             throw IllegalStateException("Unable to create the target folder")
         }
         val file = uniqueChild(target, name)
-        FileOutputStream(file).use { output ->
-            open().use { input -> input.copyTo(output) }
+        try {
+            FileOutputStream(file).use { output ->
+                open().use { input -> input.copyTo(output) }
+            }
+        } catch (e: Exception) {
+            // Always a new file (uniqueChild), so nothing else is lost.
+            file.delete()
+            throw e
         }
         MediaScannerConnection.scanFile(context, arrayOf(file.absolutePath), arrayOf(type), null)
         return file.absolutePath

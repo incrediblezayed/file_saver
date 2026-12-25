@@ -28,6 +28,7 @@ class SaveRequest {
     this.initialDirectory,
     this.dialogTitle,
     this.folder,
+    this.sourceIsTemporary,
   });
 
   String name;
@@ -41,6 +42,10 @@ class SaveRequest {
 
   /// Album for saveToGallery, subfolder for saveToDownloads.
   String? folder;
+
+  /// True when `sourcePath` is the plugin's own temporary file, so Android may
+  /// move it instead of copying it. The other platforms ignore it.
+  bool? sourceIsTemporary;
 }
 
 class DownloadRequest {

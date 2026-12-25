@@ -28,12 +28,13 @@ G_DECLARE_FINAL_TYPE(FileSaverSaveRequest, file_saver_save_request, FILE_SAVER, 
  * initial_directory: field in this object.
  * dialog_title: field in this object.
  * folder: field in this object.
+ * source_is_temporary: field in this object.
  *
  * Creates a new #SaveRequest object.
  *
  * Returns: a new #FileSaverSaveRequest
  */
-FileSaverSaveRequest* file_saver_save_request_new(const gchar* name, const uint8_t* bytes, size_t bytes_length, const gchar* source_path, const gchar* file_extension, gboolean include_extension, const gchar* mime_type, const gchar* initial_directory, const gchar* dialog_title, const gchar* folder);
+FileSaverSaveRequest* file_saver_save_request_new(const gchar* name, const uint8_t* bytes, size_t bytes_length, const gchar* source_path, const gchar* file_extension, gboolean include_extension, const gchar* mime_type, const gchar* initial_directory, const gchar* dialog_title, const gchar* folder, gboolean* source_is_temporary);
 
 /**
  * file_saver_save_request_get_name
@@ -125,6 +126,17 @@ const gchar* file_saver_save_request_get_dialog_title(FileSaverSaveRequest* obje
  * Returns: the field value.
  */
 const gchar* file_saver_save_request_get_folder(FileSaverSaveRequest* object);
+
+/**
+ * file_saver_save_request_get_source_is_temporary
+ * @object: a #FileSaverSaveRequest.
+ *
+ * True when `sourcePath` is the plugin's own temporary file, so Android may
+ * move it instead of copying it. The other platforms ignore it.
+ *
+ * Returns: the field value.
+ */
+gboolean* file_saver_save_request_get_source_is_temporary(FileSaverSaveRequest* object);
 
 /**
  * file_saver_save_request_equals:

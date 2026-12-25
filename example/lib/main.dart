@@ -73,6 +73,31 @@ class _FileSaverTestPageState extends State<FileSaverTestPage> {
       !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
   @override
+  void initState() {
+    super.initState();
+    _reportLostSave();
+  }
+
+  /// Android may have closed the app behind the save dialog: the save was
+  /// finished without us, and this is how it went.
+  Future<void> _reportLostSave() async {
+    final startedAt = DateTime.now();
+    final lost = await FileSaver.instance.retrieveLostSave();
+    if (lost == null || !mounted) return;
+    final elapsed = DateTime.now().difference(startedAt);
+    final label = 'lost saveAs ${lost.fileName}';
+    _addLog(switch (lost) {
+      LostSaveCompleted(:final path) => _RunLog.success(label, path, elapsed),
+      LostSaveCancelled() => _RunLog.success(label, 'Cancelled', elapsed),
+      LostSaveFailed(:final reason) => _RunLog.failure(
+        label,
+        reason.name,
+        elapsed,
+      ),
+    });
+  }
+
+  @override
   void dispose() {
     _nameController.dispose();
     _extensionController.dispose();

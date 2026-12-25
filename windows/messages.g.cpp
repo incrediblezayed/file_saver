@@ -340,7 +340,8 @@ SaveRequest::SaveRequest(
   const std::string& mime_type,
   const std::string* initial_directory,
   const std::string* dialog_title,
-  const std::string* folder)
+  const std::string* folder,
+  const bool* source_is_temporary)
  : name_(name),
     bytes_(bytes ? std::optional<std::vector<uint8_t>>(*bytes) : std::nullopt),
     source_path_(source_path ? std::optional<std::string>(*source_path) : std::nullopt),
@@ -349,7 +350,8 @@ SaveRequest::SaveRequest(
     mime_type_(mime_type),
     initial_directory_(initial_directory ? std::optional<std::string>(*initial_directory) : std::nullopt),
     dialog_title_(dialog_title ? std::optional<std::string>(*dialog_title) : std::nullopt),
-    folder_(folder ? std::optional<std::string>(*folder) : std::nullopt) {}
+    folder_(folder ? std::optional<std::string>(*folder) : std::nullopt),
+    source_is_temporary_(source_is_temporary ? std::optional<bool>(*source_is_temporary) : std::nullopt) {}
 
 const std::string& SaveRequest::name() const {
   return name_;
@@ -452,9 +454,22 @@ void SaveRequest::set_folder(std::string_view value_arg) {
 }
 
 
+const bool* SaveRequest::source_is_temporary() const {
+  return source_is_temporary_ ? &(*source_is_temporary_) : nullptr;
+}
+
+void SaveRequest::set_source_is_temporary(const bool* value_arg) {
+  source_is_temporary_ = value_arg ? std::optional<bool>(*value_arg) : std::nullopt;
+}
+
+void SaveRequest::set_source_is_temporary(bool value_arg) {
+  source_is_temporary_ = value_arg;
+}
+
+
 EncodableList SaveRequest::ToEncodableList() const {
   EncodableList list;
-  list.reserve(9);
+  list.reserve(10);
   list.push_back(EncodableValue(name_));
   list.push_back(bytes_ ? EncodableValue(*bytes_) : EncodableValue());
   list.push_back(source_path_ ? EncodableValue(*source_path_) : EncodableValue());
@@ -464,6 +479,7 @@ EncodableList SaveRequest::ToEncodableList() const {
   list.push_back(initial_directory_ ? EncodableValue(*initial_directory_) : EncodableValue());
   list.push_back(dialog_title_ ? EncodableValue(*dialog_title_) : EncodableValue());
   list.push_back(folder_ ? EncodableValue(*folder_) : EncodableValue());
+  list.push_back(source_is_temporary_ ? EncodableValue(*source_is_temporary_) : EncodableValue());
   return list;
 }
 
@@ -493,11 +509,15 @@ SaveRequest SaveRequest::FromEncodableList(const EncodableList& list) {
   if (!encodable_folder.IsNull()) {
     decoded.set_folder(std::get<std::string>(encodable_folder));
   }
+  auto& encodable_source_is_temporary = list[9];
+  if (!encodable_source_is_temporary.IsNull()) {
+    decoded.set_source_is_temporary(std::get<bool>(encodable_source_is_temporary));
+  }
   return decoded;
 }
 
 bool SaveRequest::operator==(const SaveRequest& other) const {
-  return PigeonInternalDeepEquals(name_, other.name_) && PigeonInternalDeepEquals(bytes_, other.bytes_) && PigeonInternalDeepEquals(source_path_, other.source_path_) && PigeonInternalDeepEquals(file_extension_, other.file_extension_) && PigeonInternalDeepEquals(include_extension_, other.include_extension_) && PigeonInternalDeepEquals(mime_type_, other.mime_type_) && PigeonInternalDeepEquals(initial_directory_, other.initial_directory_) && PigeonInternalDeepEquals(dialog_title_, other.dialog_title_) && PigeonInternalDeepEquals(folder_, other.folder_);
+  return PigeonInternalDeepEquals(name_, other.name_) && PigeonInternalDeepEquals(bytes_, other.bytes_) && PigeonInternalDeepEquals(source_path_, other.source_path_) && PigeonInternalDeepEquals(file_extension_, other.file_extension_) && PigeonInternalDeepEquals(include_extension_, other.include_extension_) && PigeonInternalDeepEquals(mime_type_, other.mime_type_) && PigeonInternalDeepEquals(initial_directory_, other.initial_directory_) && PigeonInternalDeepEquals(dialog_title_, other.dialog_title_) && PigeonInternalDeepEquals(folder_, other.folder_) && PigeonInternalDeepEquals(source_is_temporary_, other.source_is_temporary_);
 }
 
 bool SaveRequest::operator!=(const SaveRequest& other) const {
@@ -515,6 +535,7 @@ size_t SaveRequest::Hash() const {
   result = result * 31 + PigeonInternalDeepHash(initial_directory_);
   result = result * 31 + PigeonInternalDeepHash(dialog_title_);
   result = result * 31 + PigeonInternalDeepHash(folder_);
+  result = result * 31 + PigeonInternalDeepHash(source_is_temporary_);
   return result;
 }
 
@@ -561,6 +582,13 @@ std::ostream& operator<<(
   os << ", folder: ";
   if (obj.folder_) {
     os << PigeonInternalToString(*obj.folder_);
+  }
+  else {
+    os << "null";
+  }
+  os << ", source_is_temporary: ";
+  if (obj.source_is_temporary_) {
+    os << PigeonInternalToString(*obj.source_is_temporary_);
   }
   else {
     os << "null";

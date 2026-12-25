@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:file_saver/src/messages.g.dart';
 import 'package:file_saver/src/models/link_details.dart';
+import 'package:file_saver/src/models/lost_save.dart';
 import 'package:file_saver/src/platform_handler/platform_handler.dart';
 import 'package:file_saver/src/saver.dart';
 import 'package:file_saver/src/utils/file_ops_stub.dart'
@@ -15,6 +16,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 export 'package:file_saver/src/models/link_details.dart';
+export 'package:file_saver/src/models/lost_save.dart';
 export 'package:file_saver/src/utils/mime_types.dart';
 
 class FileSaver {
@@ -174,6 +176,10 @@ class FileSaver {
   ///
   /// [dialogTitle]: Title shown on the save dialog. Supported on macOS,
   /// Windows and Linux; Android, iOS and Web use the system dialog title.
+  ///
+  /// Android may close the app while its file picker is open. The save is still
+  /// finished when the user chooses a place; this call can no longer return, so
+  /// ask [retrieveLostSave] for the outcome when the app starts.
   Future<String?> saveAs({
     required String name,
     Uint8List? bytes,
@@ -187,6 +193,35 @@ class FileSaver {
     String? initialDirectory,
     String? dialogTitle,
     http.Client? httpClient,
+  }) => _saveAs(
+    name: name,
+    bytes: bytes,
+    file: file,
+    filePath: filePath,
+    link: link,
+    fileExtension: fileExtension,
+    includeExtension: includeExtension,
+    mimeType: mimeType,
+    customMimeType: customMimeType,
+    initialDirectory: initialDirectory,
+    dialogTitle: dialogTitle,
+    httpClient: httpClient,
+  );
+
+  Future<String?> _saveAs({
+    required String name,
+    Uint8List? bytes,
+    Object? file,
+    String? filePath,
+    LinkDetails? link,
+    required String fileExtension,
+    required bool includeExtension,
+    required MimeType mimeType,
+    String? customMimeType,
+    String? initialDirectory,
+    String? dialogTitle,
+    http.Client? httpClient,
+    bool sourceIsTemporary = false,
   }) async {
     if (mimeType == MimeType.custom && customMimeType == null) {
       throw Exception(
@@ -219,11 +254,40 @@ class FileSaver {
         sourcePath: shouldStreamFromPath ? sourcePath : null,
         initialDirectory: initialDirectory,
         dialogTitle: dialogTitle,
+        sourceIsTemporary: sourceIsTemporary,
       ),
     );
     String? path = await _saver.saveAs();
     return path;
   }
+
+  /// The outcome of a [saveAs] (or [saveAsStream], [saveLinkAsStream]) that
+  /// the app did not live to hear, or null when there is none.
+  ///
+  /// Android may destroy the app while the system file picker is open, most
+  /// often on phones low on memory. The save is finished when the picker
+  /// answers, but the `saveAs` future died with the app. Call this once when
+  /// the app starts, and after a `saveAs` that failed with the code
+  /// `ActivityDetached`:
+  ///
+  /// ```dart
+  /// switch (await FileSaver.instance.retrieveLostSave()) {
+  ///   case null || LostSaveCancelled():
+  ///     break;
+  ///   case LostSaveCompleted(:final fileName, :final path):
+  ///     showMessage('$fileName was saved');
+  ///   case LostSaveFailed(:final fileName, :final reason):
+  ///     showMessage('$fileName was not saved');
+  /// }
+  /// ```
+  ///
+  /// Each outcome is returned once, and only the latest is kept: a new
+  /// [saveAs] replaces one that was never asked for. The future waits until
+  /// the app is in the foreground and a write still running has ended.
+  ///
+  /// Always null on the other platforms, whose save dialogs live and die with
+  /// the app.
+  Future<LostSave?> retrieveLostSave() => _platformHandler.retrieveLostSave();
 
   /// Saves an image or video into the device gallery without showing a dialog.
   ///
@@ -469,9 +533,10 @@ class FileSaver {
       extension: extension,
     );
     try {
-      return await saveAs(
+      return await _saveAs(
         name: name,
         filePath: tempFilePath,
+        sourceIsTemporary: true,
         fileExtension: fileExtension,
         includeExtension: includeExtension,
         mimeType: mimeType,

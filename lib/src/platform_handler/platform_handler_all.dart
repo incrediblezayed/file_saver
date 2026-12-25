@@ -1,8 +1,10 @@
 import 'dart:developer';
 import 'dart:io';
 
+import 'package:file_saver/src/lost_save.g.dart';
 import 'package:file_saver/src/messages.g.dart';
 import 'package:file_saver/src/models/link_details.dart';
+import 'package:file_saver/src/models/lost_save.dart';
 import 'package:file_saver/src/platform_handler/platform_handler.dart';
 import 'package:file_saver/src/utils/helpers.dart';
 import 'package:flutter/foundation.dart';
@@ -15,7 +17,14 @@ class PlatformHandlerAll extends PlatformHandler {
   @visibleForTesting
   static FileSaverHostApi? hostApiOverride;
 
+  @visibleForTesting
+  static LostSaveHostApi? lostSaveApiOverride;
+
   final FileSaverHostApi _api = hostApiOverride ?? FileSaverHostApi();
+
+  /// Only Android can lose a save; null everywhere else.
+  final LostSaveHostApi? _lostSaveApi =
+      lostSaveApiOverride ?? (Platform.isAndroid ? LostSaveHostApi() : null);
 
   final String _issueLink =
       'https://www.github.com/incrediblezayed/file_saver/issues';
@@ -83,6 +92,24 @@ class PlatformHandlerAll extends PlatformHandler {
     throw UnsupportedError(
       'saveAs is not supported on ${Platform.operatingSystem}.',
     );
+  }
+
+  @override
+  Future<LostSave?> retrieveLostSave() async {
+    final lost = await _lostSaveApi?.retrieveLostSave();
+    if (lost == null) return null;
+    final fileName = lost.fileName;
+    LostSave failed(LostSaveFailure reason) =>
+        LostSaveFailed(fileName: fileName, reason: reason);
+    return switch (lost.end) {
+      SaveEnd.saved => LostSaveCompleted(fileName: fileName, path: lost.uri!),
+      SaveEnd.cancelled => LostSaveCancelled(fileName: fileName),
+      SaveEnd.noSpace => failed(LostSaveFailure.noSpace),
+      SaveEnd.permissionDenied => failed(LostSaveFailure.permissionDenied),
+      SaveEnd.sourceMissing => failed(LostSaveFailure.sourceMissing),
+      SaveEnd.interrupted => failed(LostSaveFailure.interrupted),
+      SaveEnd.writeFailed => failed(LostSaveFailure.writeFailed),
+    };
   }
 
   @override

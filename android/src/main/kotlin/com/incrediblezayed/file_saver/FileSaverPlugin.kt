@@ -5,10 +5,20 @@ import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import android.util.Log
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
+import io.flutter.embedding.engine.plugins.lifecycle.HiddenLifecycleReference
+import java.io.FileNotFoundException
+import kotlin.coroutines.resume
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
 /**
@@ -27,11 +37,12 @@ private inline fun <T> flutterErrors(code: String, message: String, block: () ->
 }
 
 /** FileSaverPlugin */
-class FileSaverPlugin : FlutterPlugin, ActivityAware, FileSaverHostApi {
+class FileSaverPlugin : FlutterPlugin, ActivityAware, FileSaverHostApi, LostSaveHostApi {
     private var dialog: Dialog? = null
     private var activity: ActivityPluginBinding? = null
     private var pluginBinding: FlutterPlugin.FlutterPluginBinding? = null
     private val tag: String = "FileSaver"
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     private val applicationContext: Context?
         get() = activity?.activity?.applicationContext
@@ -40,11 +51,17 @@ class FileSaverPlugin : FlutterPlugin, ActivityAware, FileSaverHostApi {
     override fun onAttachedToEngine(flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
         pluginBinding = flutterPluginBinding
         FileSaverHostApi.setUp(flutterPluginBinding.binaryMessenger, this)
+        LostSaveHostApi.setUp(flutterPluginBinding.binaryMessenger, this)
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         Log.d(tag, "Detached From Engine")
         FileSaverHostApi.setUp(binding.binaryMessenger, null)
+        LostSaveHostApi.setUp(binding.binaryMessenger, null)
+        // Also when the activity left for a configuration change: this engine
+        // is not coming back, and the next one must be able to save.
+        dialog?.cancelUnheard()
+        dialog = null
         pluginBinding = null
     }
 
@@ -56,16 +73,43 @@ class FileSaverPlugin : FlutterPlugin, ActivityAware, FileSaverHostApi {
                 val directory = context.getExternalFilesDir(null)
                     ?: throw IllegalStateException("External files directory is unavailable")
                 val file = FileNames.safeChild(directory, FileNames.withExtension(request))
-                file.writeBytes(request.bytes ?: throw IllegalArgumentException("bytes is null"))
+                val bytes = request.bytes ?: throw IllegalArgumentException("bytes is null")
+                try {
+                    file.writeBytes(bytes)
+                } catch (e: Exception) {
+                    // A FileNotFoundException means it was never opened, so what is there is whole.
+                    if (e !is FileNotFoundException) file.delete()
+                    throw e
+                }
                 file.absolutePath
             }
         }
     }
 
     override suspend fun saveAs(request: SaveRequest): String? {
-        val dialog = ensureDialog()
+        val dialog = dialog?.takeIf { activity != null }
             ?: throw FlutterError("NullActivity", "saveAs needs a foreground Activity")
         return dialog.saveAs(request)
+    }
+
+    override suspend fun retrieveLostSave(): LostSaveMessage? {
+        // The picker's answer reaches a remade activity just before it resumes.
+        if (!awaitResumed()) return null
+        return dialog?.takeLost()
+    }
+
+    /** False when there is no activity, or it goes away first. */
+    private suspend fun awaitResumed(): Boolean {
+        val lifecycle = (activity?.lifecycle as? HiddenLifecycleReference)?.lifecycle ?: return false
+        return suspendCancellableCoroutine { continuation ->
+            lifecycle.addObserver(object : LifecycleEventObserver {
+                override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
+                    if (event != Lifecycle.Event.ON_RESUME && event != Lifecycle.Event.ON_DESTROY) return
+                    lifecycle.removeObserver(this)
+                    if (continuation.isActive) continuation.resume(event == Lifecycle.Event.ON_RESUME)
+                }
+            })
+        }
     }
 
     override suspend fun saveToGallery(request: SaveRequest): String? {
@@ -104,16 +148,6 @@ class FileSaverPlugin : FlutterPlugin, ActivityAware, FileSaverHostApi {
         downloadManager.enqueue(downloadRequest).toString()
     }
 
-    /** Creates the dialog lazily; null when there is no Activity to host it. */
-    private fun ensureDialog(): Dialog? {
-        val binding = activity ?: return null
-        dialog?.let { return it }
-        return Dialog(binding.activity).also {
-            binding.addActivityResultListener(it)
-            dialog = it
-        }
-    }
-
     override fun onAttachedToActivity(binding: ActivityPluginBinding) = attach(binding)
 
     override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) = attach(binding)
@@ -125,11 +159,12 @@ class FileSaverPlugin : FlutterPlugin, ActivityAware, FileSaverHostApi {
     private fun attach(binding: ActivityPluginBinding) {
         activity = binding
         // Keep the same Dialog across rotation so a picker that is open
-        // still delivers its result.
-        dialog?.let {
-            it.activity = binding.activity
-            binding.addActivityResultListener(it)
-        }
+        // still delivers its result. Without one, listen from the start: the
+        // result may be for a picker opened before the app was killed.
+        val dialog = dialog?.also { it.activity = binding.activity }
+            ?: Dialog(binding.activity).also { dialog = it }
+        binding.addActivityResultListener(dialog)
+        scope.launch { if (awaitResumed()) dialog.settle() }
     }
 
     private fun detach(cancelPending: Boolean) {

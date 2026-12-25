@@ -213,7 +213,12 @@ data class SaveRequest (
   val initialDirectory: String? = null,
   val dialogTitle: String? = null,
   /** Album for saveToGallery, subfolder for saveToDownloads. */
-  val folder: String? = null
+  val folder: String? = null,
+  /**
+   * True when `sourcePath` is the plugin's own temporary file, so Android may
+   * move it instead of copying it. The other platforms ignore it.
+   */
+  val sourceIsTemporary: Boolean? = null
 )
  {
   companion object {
@@ -227,7 +232,8 @@ data class SaveRequest (
       val initialDirectory = pigeonVar_list[6] as String?
       val dialogTitle = pigeonVar_list[7] as String?
       val folder = pigeonVar_list[8] as String?
-      return SaveRequest(name, bytes, sourcePath, fileExtension, includeExtension, mimeType, initialDirectory, dialogTitle, folder)
+      val sourceIsTemporary = pigeonVar_list[9] as Boolean?
+      return SaveRequest(name, bytes, sourcePath, fileExtension, includeExtension, mimeType, initialDirectory, dialogTitle, folder, sourceIsTemporary)
     }
   }
   fun toList(): List<Any?> {
@@ -241,6 +247,7 @@ data class SaveRequest (
       initialDirectory,
       dialogTitle,
       folder,
+      sourceIsTemporary,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -251,7 +258,7 @@ data class SaveRequest (
       return true
     }
     val other = other as SaveRequest
-    return MessagesPigeonUtils.deepEquals(this.name, other.name) && MessagesPigeonUtils.deepEquals(this.bytes, other.bytes) && MessagesPigeonUtils.deepEquals(this.sourcePath, other.sourcePath) && MessagesPigeonUtils.deepEquals(this.fileExtension, other.fileExtension) && MessagesPigeonUtils.deepEquals(this.includeExtension, other.includeExtension) && MessagesPigeonUtils.deepEquals(this.mimeType, other.mimeType) && MessagesPigeonUtils.deepEquals(this.initialDirectory, other.initialDirectory) && MessagesPigeonUtils.deepEquals(this.dialogTitle, other.dialogTitle) && MessagesPigeonUtils.deepEquals(this.folder, other.folder)
+    return MessagesPigeonUtils.deepEquals(this.name, other.name) && MessagesPigeonUtils.deepEquals(this.bytes, other.bytes) && MessagesPigeonUtils.deepEquals(this.sourcePath, other.sourcePath) && MessagesPigeonUtils.deepEquals(this.fileExtension, other.fileExtension) && MessagesPigeonUtils.deepEquals(this.includeExtension, other.includeExtension) && MessagesPigeonUtils.deepEquals(this.mimeType, other.mimeType) && MessagesPigeonUtils.deepEquals(this.initialDirectory, other.initialDirectory) && MessagesPigeonUtils.deepEquals(this.dialogTitle, other.dialogTitle) && MessagesPigeonUtils.deepEquals(this.folder, other.folder) && MessagesPigeonUtils.deepEquals(this.sourceIsTemporary, other.sourceIsTemporary)
   }
 
   override fun hashCode(): Int {
@@ -265,10 +272,11 @@ data class SaveRequest (
     result = 31 * result + MessagesPigeonUtils.deepHash(this.initialDirectory)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.dialogTitle)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.folder)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.sourceIsTemporary)
     return result
   }
   override fun toString(): String {
-    return "SaveRequest(name=$name, bytes=${bytes?.contentToString()}, sourcePath=$sourcePath, fileExtension=$fileExtension, includeExtension=$includeExtension, mimeType=$mimeType, initialDirectory=$initialDirectory, dialogTitle=$dialogTitle, folder=$folder)"
+    return "SaveRequest(name=$name, bytes=${bytes?.contentToString()}, sourcePath=$sourcePath, fileExtension=$fileExtension, includeExtension=$includeExtension, mimeType=$mimeType, initialDirectory=$initialDirectory, dialogTitle=$dialogTitle, folder=$folder, sourceIsTemporary=$sourceIsTemporary)"
   }
 }
 
