@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.9.0]
 
 * Android: `saveAs` survives Android closing the app while the system file picker is open. The picker has already made the document by then, so before this an empty file was left and the data was gone. The data is now copied into the app's cache before the picker opens, and the write is finished when the picker answers. This covers `saveAsStream` and `saveLinkAsStream` too.
 * Added `retrieveLostSave`. When the app starts it returns how such a save ended, once: `LostSaveCompleted` with the URI, `LostSaveCancelled`, or `LostSaveFailed` with a `LostSaveFailure` reason. Always null on the other platforms, where the dialog lives and dies with the app.
